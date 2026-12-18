@@ -51,6 +51,8 @@ class HtmlDiffConfig
         'img' => '[[REPLACE_IMG]]',
         'pre' => '[[REPLACE_PRE]]',
         'picture' => '[[REPLACE_PICTURE]]',
+        'input' => '[[REPLACE_INPUT]]',
+        'textarea' => '[[REPLACE_TEXTAREA]]',
     );
 
     /**
