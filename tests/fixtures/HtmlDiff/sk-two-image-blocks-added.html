@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<p>Welcome to our firm</p>
+</oldText>
+
+<newText>
+<p>Welcome to our firm</p><div><img src="https://cdn.example.com/a.png"></div><div><img src="https://cdn.example.com/b.png"></div>
+</newText>
+
+<expected>
+<p>Welcome to our firm</p><div class="diffmod"><ins class="diffins"><img src="https://cdn.example.com/a.png"></ins></div><div><ins class="diffins"><img src="https://cdn.example.com/b.png"></ins></div>
+</expected>
