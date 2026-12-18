@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<form><p>Join us</p><div class="field"><input type="text" name="email" placeholder="Your email"></div></form>
+</oldText>
+
+<newText>
+<form><p>Join us</p><div class="field"><input type="text" name="email" placeholder="Your email"></div><div class="field"><input type="text" name="phone" placeholder="Your phone"></div></form>
+</newText>
+
+<expected>
+<form><p>Join us</p><div class="field"><input type="text" name="email" placeholder="Your email"></div><div class="diffmod field"><ins class="diffins"><input type="text" name="phone" placeholder="Your phone"></ins></div></form>
+</expected>
