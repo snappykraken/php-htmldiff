@@ -154,7 +154,7 @@ class HtmlDiff extends AbstractDiff
         foreach ($words as $index => $word) {
             $openIsolatedDiffTag = $this->isOpeningIsolatedDiffTag($word, $currentIsolatedDiffTag);
             if ($openIsolatedDiffTag) {
-                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false) {
+                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false || $openIsolatedDiffTag === 'embed') {
                     if ($openIsolatedDiffTags === 0) {
                         $isolatedDiffTagIndices[] = array(
                             'start' => $index,
@@ -278,7 +278,12 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->newWords as $pos => $s) {
             if ($pos >= $operation->startInNew && $pos < $operation->endInNew) {
-                if ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
+                if ($this->isEmbeddedMediaPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
+                    // Embedded media is visible content: mark it wherever it sits in the run
+                    $this->insertTag('ins', $cssClass, $text);
+                    $text = array();
+                    $this->content .= $this->wrapText(implode('', $this->newIsolatedDiffTags[$pos]), 'ins', $cssClass);
+                } elseif ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
                     foreach ($this->newIsolatedDiffTags[$pos] as $word) {
                         $text[] = $word;
                     }
@@ -300,7 +305,12 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->oldWords as $pos => $s) {
             if ($pos >= $operation->startInOld && $pos < $operation->endInOld) {
-                if ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
+                if ($this->isEmbeddedMediaPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
+                    // Embedded media is visible content: mark it wherever it sits in the run
+                    $this->insertTag('del', $cssClass, $text);
+                    $text = array();
+                    $this->content .= $this->wrapText(implode('', $this->oldIsolatedDiffTags[$pos]), 'del', $cssClass);
+                } elseif ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
                     foreach ($this->oldIsolatedDiffTags[$pos] as $word) {
                         $text[] = $word;
                     }
@@ -335,6 +345,8 @@ class HtmlDiff extends AbstractDiff
             return $this->diffElementsByAttribute($oldText, $newText, 'src', 'img');
         } elseif ($this->isPicturePlaceholder($placeholder)) {
             return $this->diffPicture($oldText, $newText);
+        } elseif ($this->isEmbeddedMediaPlaceholder($placeholder)) {
+            return $this->diffEmbeddedMedia($oldText, $newText);
         }
 
         return $this->diffElements($oldText, $newText, $stripWrappingTags);
@@ -412,6 +424,62 @@ class HtmlDiff extends AbstractDiff
             );
         }
         return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * An iframe, video, audio or embed is compared by what it loads, not by its raw HTML.
+     *
+     * @param string $oldText
+     * @param string $newText
+     *
+     * @return string
+     */
+    protected function diffEmbeddedMedia($oldText, $newText)
+    {
+        if ($this->getEmbeddedMediaSources($oldText) !== $this->getEmbeddedMediaSources($newText)) {
+            return sprintf(
+                '%s%s',
+                $this->wrapText($oldText, 'del', 'diffmod diffmedia diffsrc'),
+                $this->wrapText($newText, 'ins', 'diffmod diffmedia diffsrc')
+            );
+        }
+
+        return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * What the element and the sources and tracks inside it load, in order: the src, an iframe's
+     * inline srcdoc and a video's poster (the picture shown before it plays).
+     *
+     * @param string $text
+     *
+     * @return array
+     */
+    protected function getEmbeddedMediaSources($text)
+    {
+        preg_match_all('/<(?:iframe|video|audio|embed|source|track)(?=[\s\/>])(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/iu', $text, $tags);
+
+        $sources = array();
+
+        foreach ($tags[0] as $tag) {
+            $sources[] = array(
+                $this->getAttributeFromTag($tag, 'src'),
+                $this->getAttributeFromTag($tag, 'srcdoc'),
+                $this->getAttributeFromTag($tag, 'poster'),
+            );
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param string $text
+     *
+     * @return bool
+     */
+    public function isEmbeddedMediaPlaceholder($text)
+    {
+        return $this->isPlaceholderType($text, ['iframe', 'video', 'audio', 'embed']);
     }
 
     protected function diffElementsByAttribute($oldText, $newText, $attribute, $element)
