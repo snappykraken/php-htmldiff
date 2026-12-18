@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<p>Listen</p><audio controls src="https://cdn.example.com/a.mp3"></audio>
+</oldText>
+
+<newText>
+<p>Listen</p><audio controls src="https://cdn.example.com/b.mp3"></audio>
+</newText>
+
+<expected>
+<p>Listen</p><del class="diffmod diffmedia diffsrc"><audio controls src="https://cdn.example.com/a.mp3"></audio></del><ins class="diffmod diffmedia diffsrc"><audio controls src="https://cdn.example.com/b.mp3"></audio></ins>
+</expected>
