@@ -153,8 +153,12 @@ class HtmlDiff extends AbstractDiff
         $currentIsolatedDiffTag = null;
         foreach ($words as $index => $word) {
             $openIsolatedDiffTag = $this->isOpeningIsolatedDiffTag($word, $currentIsolatedDiffTag);
+            // A hidden field shows nothing, so it stays an ordinary tag
+            if ($openIsolatedDiffTag === 'input' && $this->getFormFieldText($word) === null) {
+                $openIsolatedDiffTag = false;
+            }
             if ($openIsolatedDiffTag) {
-                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false) {
+                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false || $openIsolatedDiffTag === 'embed' || $openIsolatedDiffTag === 'input') {
                     if ($openIsolatedDiffTags === 0) {
                         $isolatedDiffTagIndices[] = array(
                             'start' => $index,
@@ -278,7 +282,12 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->newWords as $pos => $s) {
             if ($pos >= $operation->startInNew && $pos < $operation->endInNew) {
-                if ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
+                if (($this->isEmbeddedMediaPlaceholder($s) || $this->isFormFieldPlaceholder($s)) && isset($this->newIsolatedDiffTags[$pos])) {
+                    // Embedded media and form fields are visible content: mark them wherever they sit in the run
+                    $this->insertTag('ins', $cssClass, $text);
+                    $text = array();
+                    $this->content .= $this->wrapText(implode('', $this->newIsolatedDiffTags[$pos]), 'ins', $cssClass);
+                } elseif ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
                     foreach ($this->newIsolatedDiffTags[$pos] as $word) {
                         $text[] = $word;
                     }
@@ -300,7 +309,12 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->oldWords as $pos => $s) {
             if ($pos >= $operation->startInOld && $pos < $operation->endInOld) {
-                if ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
+                if (($this->isEmbeddedMediaPlaceholder($s) || $this->isFormFieldPlaceholder($s)) && isset($this->oldIsolatedDiffTags[$pos])) {
+                    // Embedded media and form fields are visible content: mark them wherever they sit in the run
+                    $this->insertTag('del', $cssClass, $text);
+                    $text = array();
+                    $this->content .= $this->wrapText(implode('', $this->oldIsolatedDiffTags[$pos]), 'del', $cssClass);
+                } elseif ($this->config->isIsolatedDiffTagPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
                     foreach ($this->oldIsolatedDiffTags[$pos] as $word) {
                         $text[] = $word;
                     }
@@ -335,6 +349,10 @@ class HtmlDiff extends AbstractDiff
             return $this->diffElementsByAttribute($oldText, $newText, 'src', 'img');
         } elseif ($this->isPicturePlaceholder($placeholder)) {
             return $this->diffPicture($oldText, $newText);
+        } elseif ($this->isEmbeddedMediaPlaceholder($placeholder)) {
+            return $this->diffEmbeddedMedia($oldText, $newText);
+        } elseif ($this->isFormFieldPlaceholder($placeholder)) {
+            return $this->diffFormField($oldText, $newText);
         }
 
         return $this->diffElements($oldText, $newText, $stripWrappingTags);
@@ -412,6 +430,109 @@ class HtmlDiff extends AbstractDiff
             );
         }
         return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * An iframe, video, audio or embed is compared by what it loads, not by its raw HTML.
+     *
+     * @param string $oldText
+     * @param string $newText
+     *
+     * @return string
+     */
+    protected function diffEmbeddedMedia($oldText, $newText)
+    {
+        if ($this->getEmbeddedMediaSources($oldText) !== $this->getEmbeddedMediaSources($newText)) {
+            return sprintf(
+                '%s%s',
+                $this->wrapText($oldText, 'del', 'diffmod diffmedia diffsrc'),
+                $this->wrapText($newText, 'ins', 'diffmod diffmedia diffsrc')
+            );
+        }
+
+        return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * The src (and an iframe's inline srcdoc) of the element and of the sources inside it, in order.
+     *
+     * @param string $text
+     *
+     * @return array
+     */
+    protected function getEmbeddedMediaSources($text)
+    {
+        preg_match_all('/<(?:iframe|video|audio|embed|source)(?=[\s\/>])(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>/iu', $text, $tags);
+
+        $sources = array();
+
+        foreach ($tags[0] as $tag) {
+            $sources[] = array($this->getAttributeFromTag($tag, 'src'), $this->getAttributeFromTag($tag, 'srcdoc'));
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param string $text
+     *
+     * @return bool
+     */
+    public function isEmbeddedMediaPlaceholder($text)
+    {
+        return $this->isPlaceholderType($text, ['iframe', 'video', 'audio', 'embed']);
+    }
+
+    /**
+     * A form field is compared by the text it shows: a button's label, a field's placeholder.
+     *
+     * @param string $oldText
+     * @param string $newText
+     *
+     * @return string
+     */
+    protected function diffFormField($oldText, $newText)
+    {
+        if ($this->getFormFieldText($oldText) !== $this->getFormFieldText($newText)) {
+            return sprintf(
+                '%s%s',
+                $this->wrapText($oldText, 'del', 'diffmod diffinput'),
+                $this->wrapText($newText, 'ins', 'diffmod diffinput')
+            );
+        }
+
+        return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * The text a form field shows, or null for a hidden field, which shows nothing.
+     *
+     * @param string $text
+     *
+     * @return null|array
+     */
+    protected function getFormFieldText($text)
+    {
+        $type = mb_strtolower((string) $this->getAttributeFromTag($text, 'type'));
+
+        if ($type === 'hidden') {
+            return null;
+        }
+
+        // Only a button shows its value. A checkbox, radio or text field does not show it as a label.
+        $label = in_array($type, array('submit', 'button', 'reset'), true) ? $this->getAttributeFromTag($text, 'value') : null;
+
+        return array($label, $this->getAttributeFromTag($text, 'placeholder'));
+    }
+
+    /**
+     * @param string $text
+     *
+     * @return bool
+     */
+    public function isFormFieldPlaceholder($text)
+    {
+        return $this->isPlaceholderType($text, ['input', 'textarea']);
     }
 
     protected function diffElementsByAttribute($oldText, $newText, $attribute, $element)
@@ -622,14 +743,72 @@ class HtmlDiff extends AbstractDiff
                 }
             }
 
-            $appendContent = implode('', $workTag);
-
             if (isset($workTag[0]) === true && $this->stringUtil->stripos($workTag[0], '<img') !== false) {
-                $appendContent = $this->wrapText($appendContent, $tag, $cssClass);
+                $appendContent = $this->wrapText(implode('', $workTag), $tag, $cssClass);
+            } else {
+                // An image further into the run of tags (a new block: <div><img></div>) is content too
+                $appendContent = '';
+
+                // Embedded media and form fields are content as well. One that has a closing tag is
+                // wrapped from its opening tag to its closing tag.
+                $openElement = null;
+                $element = '';
+
+                foreach ($workTag as $word) {
+                    if ($openElement !== null) {
+                        $element .= $word;
+
+                        if (preg_match('/^<\/'.$openElement.'\s*>/i', $word)) {
+                            $appendContent .= $this->wrapText($element, $tag, $cssClass);
+                            $openElement = null;
+                        }
+
+                        continue;
+                    }
+
+                    $isImage = $this->stringUtil->stripos($word, '<img') !== false;
+                    $markedElement = $this->getAlwaysMarkedElement($word);
+
+                    if ($isImage || in_array($markedElement, array('embed', 'input'), true) || ($markedElement && $this->isSelfClosingTag($word))) {
+                        $appendContent .= $this->wrapText($word, $tag, $cssClass);
+                    } elseif ($markedElement) {
+                        $openElement = $markedElement;
+                        $element = $word;
+                    } else {
+                        $appendContent .= $word;
+                    }
+                }
+
+                if ($openElement !== null) {
+                    $appendContent .= $this->wrapText($element, $tag, $cssClass);
+                }
             }
 
             $this->content .= $appendContent;
         }
+    }
+
+    /**
+     * The name of the embedded media or visible form field this opening tag starts, if any.
+     *
+     * @param string $word
+     *
+     * @return null|string
+     */
+    protected function getAlwaysMarkedElement($word)
+    {
+        if (!preg_match('/^<(iframe|video|audio|embed|input|textarea)(?=[\s\/>])/i', $word, $matches)) {
+            return null;
+        }
+
+        $element = mb_strtolower($matches[1]);
+
+        // A hidden field shows nothing
+        if ($element === 'input' && $this->getFormFieldText($word) === null) {
+            return null;
+        }
+
+        return $element;
     }
 
     /**

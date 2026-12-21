@@ -51,6 +51,12 @@ class HtmlDiffConfig
         'img' => '[[REPLACE_IMG]]',
         'pre' => '[[REPLACE_PRE]]',
         'picture' => '[[REPLACE_PICTURE]]',
+        'iframe' => '[[REPLACE_IFRAME]]',
+        'video' => '[[REPLACE_VIDEO]]',
+        'audio' => '[[REPLACE_AUDIO]]',
+        'embed' => '[[REPLACE_EMBED]]',
+        'input' => '[[REPLACE_INPUT]]',
+        'textarea' => '[[REPLACE_TEXTAREA]]',
     );
 
     /**

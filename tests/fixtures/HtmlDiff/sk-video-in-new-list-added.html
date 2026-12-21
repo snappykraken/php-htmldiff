@@ -1,0 +1,16 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+    <option type="boolean" name="setUseTableDiffing" value="false" />
+</options>
+
+<oldText>
+<div><p>Hello world, this is the approved text.</p></div>
+</oldText>
+
+<newText>
+<div><p>Hello world, this is the approved text.</p><ul><li><video controls src="https://cdn.example.com/promo.mp4"></video></li></ul></div>
+</newText>
+
+<expected>
+<div><p>Hello world, this is the approved text.</p><ul class="diffmod"><li><ins class="diffins"><video controls src="https://cdn.example.com/promo.mp4"></video></ins></li></ul></div>
+</expected>
