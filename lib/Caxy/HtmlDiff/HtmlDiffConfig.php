@@ -55,6 +55,8 @@ class HtmlDiffConfig
         'video' => '[[REPLACE_VIDEO]]',
         'audio' => '[[REPLACE_AUDIO]]',
         'embed' => '[[REPLACE_EMBED]]',
+        'input' => '[[REPLACE_INPUT]]',
+        'textarea' => '[[REPLACE_TEXTAREA]]',
     );
 
     /**

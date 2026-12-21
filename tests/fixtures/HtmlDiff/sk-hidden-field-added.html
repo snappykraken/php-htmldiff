@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<form><p>Join</p><input type="submit" value="Send"></form>
+</oldText>
+
+<newText>
+<form><p>Join us</p><input type="hidden" name="source" value="spring"><input type="submit" value="Send"></form>
+</newText>
+
+<expected>
+<form><p>Join<ins class="diffins"> us</ins></p><input type="hidden" name="source" value="spring" class="diffmod"><input type="submit" value="Send"></form>
+</expected>
