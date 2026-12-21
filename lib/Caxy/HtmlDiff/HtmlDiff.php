@@ -749,14 +749,66 @@ class HtmlDiff extends AbstractDiff
                 // An image further into the run of tags (a new block: <div><img></div>) is content too
                 $appendContent = '';
 
+                // Embedded media and form fields are content as well. One that has a closing tag is
+                // wrapped from its opening tag to its closing tag.
+                $openElement = null;
+                $element = '';
+
                 foreach ($workTag as $word) {
+                    if ($openElement !== null) {
+                        $element .= $word;
+
+                        if (preg_match('/^<\/'.$openElement.'\s*>/i', $word)) {
+                            $appendContent .= $this->wrapText($element, $tag, $cssClass);
+                            $openElement = null;
+                        }
+
+                        continue;
+                    }
+
                     $isImage = $this->stringUtil->stripos($word, '<img') !== false;
-                    $appendContent .= $isImage ? $this->wrapText($word, $tag, $cssClass) : $word;
+                    $markedElement = $this->getAlwaysMarkedElement($word);
+
+                    if ($isImage || in_array($markedElement, array('embed', 'input'), true) || ($markedElement && $this->isSelfClosingTag($word))) {
+                        $appendContent .= $this->wrapText($word, $tag, $cssClass);
+                    } elseif ($markedElement) {
+                        $openElement = $markedElement;
+                        $element = $word;
+                    } else {
+                        $appendContent .= $word;
+                    }
+                }
+
+                if ($openElement !== null) {
+                    $appendContent .= $this->wrapText($element, $tag, $cssClass);
                 }
             }
 
             $this->content .= $appendContent;
         }
+    }
+
+    /**
+     * The name of the embedded media or visible form field this opening tag starts, if any.
+     *
+     * @param string $word
+     *
+     * @return null|string
+     */
+    protected function getAlwaysMarkedElement($word)
+    {
+        if (!preg_match('/^<(iframe|video|audio|embed|input|textarea)(?=[\s\/>])/i', $word, $matches)) {
+            return null;
+        }
+
+        $element = mb_strtolower($matches[1]);
+
+        // A hidden field shows nothing
+        if ($element === 'input' && $this->getFormFieldText($word) === null) {
+            return null;
+        }
+
+        return $element;
     }
 
     /**

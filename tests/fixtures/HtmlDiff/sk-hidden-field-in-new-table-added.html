@@ -1,0 +1,16 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+    <option type="boolean" name="setUseTableDiffing" value="false" />
+</options>
+
+<oldText>
+<table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><p>Hello world, this is the approved text.</p></td></tr></tbody></table>
+</oldText>
+
+<newText>
+<table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><p>Hello world, this is the approved text.</p></td></tr></tbody></table><table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><input type="hidden" name="token" value="abc"></td></tr></tbody></table>
+</newText>
+
+<expected>
+<table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><p>Hello world, this is the approved text.</p></td></tr></tbody></table><table role="presentation" width="100%" class="diffmod"><tbody><tr><td style="padding:10px"><input type="hidden" name="token" value="abc"></td></tr></tbody></table>
+</expected>
