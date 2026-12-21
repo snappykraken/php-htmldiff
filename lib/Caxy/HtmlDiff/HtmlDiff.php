@@ -147,37 +147,48 @@ class HtmlDiff extends AbstractDiff
      */
     protected function createIsolatedDiffTagPlaceholders(&$words)
     {
-        $openIsolatedDiffTags = 0;
-        $isolatedDiffTagIndices = array();
-        $isolatedDiffTagStart = 0;
-        $currentIsolatedDiffTag = null;
-        foreach ($words as $index => $word) {
-            $openIsolatedDiffTag = $this->isOpeningIsolatedDiffTag($word, $currentIsolatedDiffTag);
-            if ($openIsolatedDiffTag) {
-                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false) {
-                    if ($openIsolatedDiffTags === 0) {
-                        $isolatedDiffTagIndices[] = array(
-                            'start' => $index,
-                            'length' => 1,
-                            'tagType' => $openIsolatedDiffTag,
-                        );
+        // An opening tag that is never closed would keep every later link, image and list from
+        // being isolated. Such a tag is left as an ordinary tag and the words are scanned again.
+        $unclosedTagIndices = array();
+
+        do {
+            $openIsolatedDiffTags = 0;
+            $isolatedDiffTagIndices = array();
+            $isolatedDiffTagStart = 0;
+            $currentIsolatedDiffTag = null;
+            foreach ($words as $index => $word) {
+                $openIsolatedDiffTag = isset($unclosedTagIndices[$index]) ? false : $this->isOpeningIsolatedDiffTag($word, $currentIsolatedDiffTag);
+                if ($openIsolatedDiffTag) {
+                    if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false) {
+                        if ($openIsolatedDiffTags === 0) {
+                            $isolatedDiffTagIndices[] = array(
+                                'start' => $index,
+                                'length' => 1,
+                                'tagType' => $openIsolatedDiffTag,
+                            );
+                            $currentIsolatedDiffTag = null;
+                        }
+                    } else {
+                        if ($openIsolatedDiffTags === 0) {
+                            $isolatedDiffTagStart = $index;
+                        }
+                        ++$openIsolatedDiffTags;
+                        $currentIsolatedDiffTag = $openIsolatedDiffTag;
+                    }
+                } elseif ($openIsolatedDiffTags > 0 && $this->isClosingIsolatedDiffTag($word, $currentIsolatedDiffTag)) {
+                    --$openIsolatedDiffTags;
+                    if ($openIsolatedDiffTags == 0) {
+                        $isolatedDiffTagIndices[] = array('start' => $isolatedDiffTagStart, 'length' => $index - $isolatedDiffTagStart + 1, 'tagType' => $currentIsolatedDiffTag);
                         $currentIsolatedDiffTag = null;
                     }
-                } else {
-                    if ($openIsolatedDiffTags === 0) {
-                        $isolatedDiffTagStart = $index;
-                    }
-                    ++$openIsolatedDiffTags;
-                    $currentIsolatedDiffTag = $openIsolatedDiffTag;
-                }
-            } elseif ($openIsolatedDiffTags > 0 && $this->isClosingIsolatedDiffTag($word, $currentIsolatedDiffTag)) {
-                --$openIsolatedDiffTags;
-                if ($openIsolatedDiffTags == 0) {
-                    $isolatedDiffTagIndices[] = array('start' => $isolatedDiffTagStart, 'length' => $index - $isolatedDiffTagStart + 1, 'tagType' => $currentIsolatedDiffTag);
-                    $currentIsolatedDiffTag = null;
                 }
             }
-        }
+
+            if ($openIsolatedDiffTags > 0) {
+                $unclosedTagIndices[$isolatedDiffTagStart] = true;
+            }
+        } while ($openIsolatedDiffTags > 0);
+
         $isolatedDiffTagScript = array();
         $offset = 0;
         foreach ($isolatedDiffTagIndices as $isolatedDiffTagIndex) {
