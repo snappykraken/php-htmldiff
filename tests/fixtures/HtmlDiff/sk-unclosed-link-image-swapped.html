@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<p><a href="https://example.com/a">Read more</p><p><img src="https://cdn.example.com/old.png"></p>
+</oldText>
+
+<newText>
+<p><a href="https://example.com/a">Read more</p><p><img src="https://cdn.example.com/new.png"></p>
+</newText>
+
+<expected>
+<p><a href="https://example.com/a">Read more</p><p><del class="diffmod diffimg diffsrc"><img src="https://cdn.example.com/old.png"></del><ins class="diffmod diffimg diffsrc"><img src="https://cdn.example.com/new.png"></ins></p>
+</expected>
