@@ -1,0 +1,16 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+    <option type="boolean" name="setUseTableDiffing" value="false" />
+</options>
+
+<oldText>
+<p>Hello world, this is the approved text.</p><img src="https://cdn.example.com/chart.png" alt="Chart"><table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><textarea name="message" rows="4">Tell us about your goals</textarea></td></tr></tbody></table>
+</oldText>
+
+<newText>
+<p>Hello world, this is the approved text.</p>
+</newText>
+
+<expected>
+<p>Hello world, this is the approved text.</p><del class="diffdel"><img src="https://cdn.example.com/chart.png" alt="Chart" class="diffmod"></del><table role="presentation" width="100%"><tbody><tr><td style="padding:10px"><del class="diffdel"><textarea name="message" rows="4">Tell us about your goals</textarea></del></td></tr></tbody></table>
+</expected>

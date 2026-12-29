@@ -727,11 +727,21 @@ class HtmlDiff extends AbstractDiff
      */
     protected function insertTag($tag, $cssClass, &$words)
     {
+        // Embedded media and form fields are content, like an image. One that has a closing tag is
+        // wrapped whole, from its opening tag to its closing tag, also when text sits in between
+        // (a video's fallback text, a prefilled textarea): the mark never ends inside the element.
+        $openElement = null;
+        $element = '';
+
         while (count($words) > 0) {
             $nonTags = $this->extractConsecutiveWords($words, 'noTag');
 
             if (count($nonTags) > 0) {
-                $this->content .= $this->wrapText(implode('', $nonTags), $tag, $cssClass);
+                if ($openElement !== null) {
+                    $element .= implode('', $nonTags);
+                } else {
+                    $this->content .= $this->wrapText(implode('', $nonTags), $tag, $cssClass);
+                }
             }
 
             if (count($words) === 0) {
@@ -740,7 +750,8 @@ class HtmlDiff extends AbstractDiff
 
             $workTag = $this->extractConsecutiveWords($words, 'tag');
 
-            if (isset($workTag[0]) === true &&
+            if ($openElement === null &&
+                isset($workTag[0]) === true &&
                 $this->isOpeningTag($workTag[0]) === true &&
                 $this->isClosingTag($workTag[0]) === false
             ) {
@@ -757,20 +768,124 @@ class HtmlDiff extends AbstractDiff
                 }
             }
 
-            if (isset($workTag[0]) === true && $this->stringUtil->stripos($workTag[0], '<img') !== false) {
+            if ($openElement === null &&
+                isset($workTag[0]) === true &&
+                $this->stringUtil->stripos($workTag[0], '<img') !== false &&
+                !$this->hasAlwaysMarkedElement($workTag)
+            ) {
                 $appendContent = $this->wrapText(implode('', $workTag), $tag, $cssClass);
             } else {
                 // An image further into the run of tags (a new block: <div><img></div>) is content too
                 $appendContent = '';
 
-                foreach ($workTag as $word) {
+                foreach ($workTag as $index => $word) {
+                    if ($openElement !== null) {
+                        $element .= $word;
+
+                        if ($this->isClosingTagOf($word, $openElement)) {
+                            $appendContent .= $this->wrapText($element, $tag, $cssClass);
+                            $openElement = null;
+                            $element = '';
+                        }
+
+                        continue;
+                    }
+
                     $isImage = $this->stringUtil->stripos($word, '<img') !== false;
-                    $appendContent .= $isImage ? $this->wrapText($word, $tag, $cssClass) : $word;
+                    $markedElement = $this->getAlwaysMarkedElement($word);
+
+                    if ($isImage || in_array($markedElement, array('embed', 'input'), true) || ($markedElement && $this->isSelfClosingTag($word))) {
+                        $appendContent .= $this->wrapText($word, $tag, $cssClass);
+                    } elseif ($markedElement && $this->isClosedLater($markedElement, array_slice($workTag, $index + 1), $words)) {
+                        $openElement = $markedElement;
+                        $element = $word;
+                    } elseif ($markedElement) {
+                        // Never closed: only its opening tag is marked, so the mark can't take in
+                        // whatever follows it (the closing tags of the table it sits in)
+                        $appendContent .= $this->wrapText($word, $tag, $cssClass);
+                    } else {
+                        $appendContent .= $word;
+                    }
                 }
             }
 
             $this->content .= $appendContent;
         }
+    }
+
+    /**
+     * A run of tags that starts with an image is wrapped as a whole. With embedded media or a form
+     * field in it that mark would end inside the element, so such a run is wrapped tag by tag.
+     *
+     * @param array $words
+     *
+     * @return bool
+     */
+    protected function hasAlwaysMarkedElement(array $words)
+    {
+        foreach ($words as $word) {
+            if ($this->getAlwaysMarkedElement($word) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param string $word
+     * @param string $element
+     *
+     * @return bool
+     */
+    protected function isClosingTagOf($word, $element)
+    {
+        return (bool) preg_match('/^<\/'.$element.'\s*>/i', $word);
+    }
+
+    /**
+     * Whether the closing tag of the element comes later in the words that are being written.
+     *
+     * @param string $element
+     * @param array  $restOfRun
+     * @param array  $laterWords
+     *
+     * @return bool
+     */
+    protected function isClosedLater($element, array $restOfRun, array $laterWords)
+    {
+        foreach (array($restOfRun, $laterWords) as $candidates) {
+            foreach ($candidates as $word) {
+                if ($this->isClosingTagOf($word, $element)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The name of the embedded media or visible form field this opening tag starts, if any.
+     *
+     * @param string $word
+     *
+     * @return null|string
+     */
+    protected function getAlwaysMarkedElement($word)
+    {
+        if (!preg_match('/^<(iframe|video|audio|embed|input|textarea)(?=[\s\/>])/i', $word, $matches)) {
+            return null;
+        }
+
+        $element = mb_strtolower($matches[1]);
+
+        // A hidden field shows nothing
+        if ($element === 'input' && $this->getFormFieldText($word) === null) {
+            return null;
+        }
+
+        return $element;
     }
 
     /**
