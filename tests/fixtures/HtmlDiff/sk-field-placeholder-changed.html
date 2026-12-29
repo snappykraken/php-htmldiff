@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<form><input type="text" name="email" placeholder="Your email"><p>Thanks</p></form>
+</oldText>
+
+<newText>
+<form><input type="text" name="email" placeholder="Your SSN"><p>Thanks</p></form>
+</newText>
+
+<expected>
+<form><del class="diffmod diffinput"><input type="text" name="email" placeholder="Your email"></del><ins class="diffmod diffinput"><input type="text" name="email" placeholder="Your SSN"></ins><p>Thanks</p></form>
+</expected>

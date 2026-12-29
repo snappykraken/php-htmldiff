@@ -153,8 +153,12 @@ class HtmlDiff extends AbstractDiff
         $currentIsolatedDiffTag = null;
         foreach ($words as $index => $word) {
             $openIsolatedDiffTag = $this->isOpeningIsolatedDiffTag($word, $currentIsolatedDiffTag);
+            // A hidden field shows nothing, so it stays an ordinary tag
+            if ($openIsolatedDiffTag === 'input' && $this->getFormFieldText($word) === null) {
+                $openIsolatedDiffTag = false;
+            }
             if ($openIsolatedDiffTag) {
-                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false || $openIsolatedDiffTag === 'embed') {
+                if ($this->isSelfClosingTag($word) || $this->stringUtil->stripos($word, '<img') !== false || $openIsolatedDiffTag === 'embed' || $openIsolatedDiffTag === 'input') {
                     if ($openIsolatedDiffTags === 0) {
                         $isolatedDiffTagIndices[] = array(
                             'start' => $index,
@@ -278,8 +282,8 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->newWords as $pos => $s) {
             if ($pos >= $operation->startInNew && $pos < $operation->endInNew) {
-                if ($this->isEmbeddedMediaPlaceholder($s) && isset($this->newIsolatedDiffTags[$pos])) {
-                    // Embedded media is visible content: mark it wherever it sits in the run
+                if (($this->isEmbeddedMediaPlaceholder($s) || $this->isFormFieldPlaceholder($s)) && isset($this->newIsolatedDiffTags[$pos])) {
+                    // Embedded media and form fields are visible content: mark them wherever they sit in the run
                     $this->insertTag('ins', $cssClass, $text);
                     $text = array();
                     $this->content .= $this->wrapText(implode('', $this->newIsolatedDiffTags[$pos]), 'ins', $cssClass);
@@ -305,8 +309,8 @@ class HtmlDiff extends AbstractDiff
         $text = array();
         foreach ($this->oldWords as $pos => $s) {
             if ($pos >= $operation->startInOld && $pos < $operation->endInOld) {
-                if ($this->isEmbeddedMediaPlaceholder($s) && isset($this->oldIsolatedDiffTags[$pos])) {
-                    // Embedded media is visible content: mark it wherever it sits in the run
+                if (($this->isEmbeddedMediaPlaceholder($s) || $this->isFormFieldPlaceholder($s)) && isset($this->oldIsolatedDiffTags[$pos])) {
+                    // Embedded media and form fields are visible content: mark them wherever they sit in the run
                     $this->insertTag('del', $cssClass, $text);
                     $text = array();
                     $this->content .= $this->wrapText(implode('', $this->oldIsolatedDiffTags[$pos]), 'del', $cssClass);
@@ -347,6 +351,8 @@ class HtmlDiff extends AbstractDiff
             return $this->diffPicture($oldText, $newText);
         } elseif ($this->isEmbeddedMediaPlaceholder($placeholder)) {
             return $this->diffEmbeddedMedia($oldText, $newText);
+        } elseif ($this->isFormFieldPlaceholder($placeholder)) {
+            return $this->diffFormField($oldText, $newText);
         }
 
         return $this->diffElements($oldText, $newText, $stripWrappingTags);
@@ -480,6 +486,67 @@ class HtmlDiff extends AbstractDiff
     public function isEmbeddedMediaPlaceholder($text)
     {
         return $this->isPlaceholderType($text, ['iframe', 'video', 'audio', 'embed']);
+    }
+
+    /**
+     * A form field is compared by the text it shows: a button's label, a field's placeholder.
+     *
+     * @param string $oldText
+     * @param string $newText
+     *
+     * @return string
+     */
+    protected function diffFormField($oldText, $newText)
+    {
+        if ($this->getFormFieldText($oldText) !== $this->getFormFieldText($newText)) {
+            return sprintf(
+                '%s%s',
+                $this->wrapText($oldText, 'del', 'diffmod diffinput'),
+                $this->wrapText($newText, 'ins', 'diffmod diffinput')
+            );
+        }
+
+        return $this->diffElements($oldText, $newText);
+    }
+
+    /**
+     * What a form field shows: the kind of field it is and its text. Null for a hidden field, which shows nothing.
+     *
+     * @param string $text
+     *
+     * @return null|array
+     */
+    protected function getFormFieldText($text)
+    {
+        $type = mb_strtolower(trim((string) $this->getAttributeFromTag($text, 'type')));
+
+        if ($type === 'hidden') {
+            return null;
+        }
+
+        // An input without a type is a text field, so writing the type out changes nothing
+        if ($type === '' && preg_match('/^<input(?=[\s\/>])/i', $text)) {
+            $type = 'text';
+        }
+
+        // Only a button shows its value. A checkbox, radio or text field does not show it as a label.
+        $label = in_array($type, array('submit', 'button', 'reset'), true) ? $this->getAttributeFromTag($text, 'value') : null;
+
+        // An image button shows a picture, like an image does
+        $image = $type === 'image' ? array($this->getAttributeFromTag($text, 'src'), $this->getAttributeFromTag($text, 'alt')) : null;
+
+        // A text box that becomes a checkbox is a different field, whatever its text says
+        return array($type, $label, $this->getAttributeFromTag($text, 'placeholder'), $image);
+    }
+
+    /**
+     * @param string $text
+     *
+     * @return bool
+     */
+    public function isFormFieldPlaceholder($text)
+    {
+        return $this->isPlaceholderType($text, ['input', 'textarea']);
     }
 
     protected function diffElementsByAttribute($oldText, $newText, $attribute, $element)
