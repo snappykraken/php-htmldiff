@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<p>Brochure</p>
+</oldText>
+
+<newText>
+<p>Brochure</p><div><embed src="https://cdn.example.com/brochure.pdf" type="application/pdf"></div><p>Thanks</p>
+</newText>
+
+<expected>
+<p>Brochure</p><div class="diffmod"><ins class="diffins"><embed src="https://cdn.example.com/brochure.pdf" type="application/pdf"></ins></div><p><ins class="diffins">Thanks</ins></p>
+</expected>

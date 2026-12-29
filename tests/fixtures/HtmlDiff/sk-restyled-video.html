@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<p>Watch</p><video controls width="320"><source src="https://cdn.example.com/intro.mp4" type="video/mp4"></video>
+</oldText>
+
+<newText>
+<p>Watch now</p><video controls width="640" class="wide"><source src="https://cdn.example.com/intro.mp4" type="video/mp4"></video>
+</newText>
+
+<expected>
+<p>Watch<ins class="diffins"> now</ins></p><video controls width="640" class="wide"><source src="https://cdn.example.com/intro.mp4" type="video/mp4"></video>
+</expected>
