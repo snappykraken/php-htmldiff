@@ -622,10 +622,16 @@ class HtmlDiff extends AbstractDiff
                 }
             }
 
-            $appendContent = implode('', $workTag);
-
             if (isset($workTag[0]) === true && $this->stringUtil->stripos($workTag[0], '<img') !== false) {
-                $appendContent = $this->wrapText($appendContent, $tag, $cssClass);
+                $appendContent = $this->wrapText(implode('', $workTag), $tag, $cssClass);
+            } else {
+                // An image further into the run of tags (a new block: <div><img></div>) is content too
+                $appendContent = '';
+
+                foreach ($workTag as $word) {
+                    $isImage = $this->stringUtil->stripos($word, '<img') !== false;
+                    $appendContent .= $isImage ? $this->wrapText($word, $tag, $cssClass) : $word;
+                }
             }
 
             $this->content .= $appendContent;
