@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<form><p>Join us</p><input type="text" name="a"></form>
+</oldText>
+
+<newText>
+<form><p>Join us</p><input type="checkbox" name="a"></form>
+</newText>
+
+<expected>
+<form><p>Join us</p><del class="diffmod diffinput"><input type="text" name="a"></del><ins class="diffmod diffinput"><input type="checkbox" name="a"></ins></form>
+</expected>

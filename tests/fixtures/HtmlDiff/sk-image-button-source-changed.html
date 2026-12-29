@@ -1,0 +1,15 @@
+<options>
+    <option type="boolean" name="setPurifierEnabled" value="false" />
+</options>
+
+<oldText>
+<form><p>Join us</p><input type="image" src="https://cdn.example.com/send.png" alt="Send"></form>
+</oldText>
+
+<newText>
+<form><p>Join us</p><input type="image" src="https://cdn.example.com/buy-now.png" alt="Send"></form>
+</newText>
+
+<expected>
+<form><p>Join us</p><del class="diffmod diffinput"><input type="image" src="https://cdn.example.com/send.png" alt="Send"></del><ins class="diffmod diffinput"><input type="image" src="https://cdn.example.com/buy-now.png" alt="Send"></ins></form>
+</expected>
